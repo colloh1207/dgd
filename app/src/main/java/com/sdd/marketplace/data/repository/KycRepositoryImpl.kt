@@ -2,6 +2,7 @@ package com.sdd.marketplace.data.repository
 
 import android.content.Context
 import android.net.Uri
+import com.sdd.marketplace.core.util.CryptoUtils
 import com.sdd.marketplace.data.remote.dto.*
 import com.sdd.marketplace.domain.model.*
 import com.sdd.marketplace.domain.repository.KycRepository
@@ -85,10 +86,14 @@ class KycRepositoryImpl @Inject constructor(
 
     override suspend fun uploadDocument(uri: Uri, folder: String): Result<String> = runCatching {
         val bucket = storage.from("kyc-documents")
-        val fileName = "$folder/${UUID.randomUUID()}.jpg"
-        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        val fileName = "$folder/${UUID.randomUUID()}.enc"
+        val rawBytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
             ?: throw Exception("Could not read URI: $uri")
-        bucket.upload(fileName, bytes) {
+        // AES-256-GCM encrypt before upload — key stays in Android Keystore
+        val encryptedBytes = CryptoUtils.encrypt(CryptoUtils.KEY_KYC, rawBytes)
+            .toByteArray(Charsets.UTF_8)
+        CryptoUtils.wipe(rawBytes)
+        bucket.upload(fileName, encryptedBytes) {
             upsert = false
         }
         bucket.publicUrl(fileName)

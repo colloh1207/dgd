@@ -80,9 +80,13 @@ class HomeViewModel @Inject constructor(
 
     private fun subscribeToRealtimeProducts() = viewModelScope.launch {
         try {
-            productRepository.subscribeToRealtimeProducts().collect {
-                loadInitialData()
-            }
+            productRepository.subscribeToRealtimeProducts()
+                .debounce(3_000L)
+                .collect {
+                    productRepository.getFeaturedProducts().take(1).collect { featured ->
+                        _uiState.update { s -> s.copy(featuredProducts = featured) }
+                    }
+                }
         } catch (e: Exception) { Timber.e(e, "Realtime subscription error") }
     }
 

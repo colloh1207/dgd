@@ -158,6 +158,9 @@ dependencies {
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
 
+    // Play In-App Review
+    implementation(libs.play.review.ktx)
+
     // Lottie
     implementation(libs.lottie.compose)
 

@@ -1,6 +1,8 @@
 package com.sdd.marketplace.core.navigation
 
 import androidx.compose.animation.*
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
@@ -111,10 +113,10 @@ fun SddNavGraph() {
     NavHost(
         navController = navController,
         startDestination = if (authState.isAuthenticated) Screen.Home.route else Screen.Login.route,
-        enterTransition = { slideInHorizontally(initialOffsetX = { 1000 }) + fadeIn() },
-        exitTransition = { slideOutHorizontally(targetOffsetX = { -1000 }) + fadeOut() },
-        popEnterTransition = { slideInHorizontally(initialOffsetX = { -1000 }) + fadeIn() },
-        popExitTransition = { slideOutHorizontally(targetOffsetX = { 1000 }) + fadeOut() }
+        enterTransition = { slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing), initialOffsetX = { it / 3 }) + fadeIn(tween(200)) },
+        exitTransition = { slideOutHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing), targetOffsetX = { -it / 3 }) + fadeOut(tween(200)) },
+        popEnterTransition = { slideInHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing), initialOffsetX = { -it / 3 }) + fadeIn(tween(200)) },
+        popExitTransition = { slideOutHorizontally(animationSpec = tween(240, easing = FastOutSlowInEasing), targetOffsetX = { it / 3 }) + fadeOut(tween(200)) }
     ) {
         composable(Screen.Login.route) {
             LoginScreen(
