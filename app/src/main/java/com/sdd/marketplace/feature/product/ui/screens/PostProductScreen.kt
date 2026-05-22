@@ -40,15 +40,17 @@ import kotlinx.coroutines.flow.debounce
 fun PostProductScreen(
     onNavigateBack: () -> Unit,
     onPostSuccess: () -> Unit,
+    onBoostListing: (productId: String) -> Unit = {},
     viewModel: PostProductViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsState()
     var showSuccessScreen by remember { mutableStateOf(false) }
+    var successProductId by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
             when (event) {
-                is PostProductEvent.PostSuccess -> showSuccessScreen = true
+                is PostProductEvent.PostSuccess -> { successProductId = event.productId; showSuccessScreen = true }
                 else -> {}
             }
         }
@@ -59,7 +61,7 @@ fun PostProductScreen(
     ) { uris -> uris.forEach { viewModel.addImage(it) } }
 
     if (showSuccessScreen) {
-        PostSuccessScreen(onNavigateHome = onPostSuccess)
+        PostSuccessScreen(onNavigateHome = onPostSuccess, onBoostListing = { onBoostListing(successProductId) })
         return
     }
 
@@ -370,14 +372,43 @@ fun Step1Content(uiState: PostProductUiState, viewModel: PostProductViewModel, o
         Text("Pricing", fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Spacer(Modifier.height(12.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            SddTextField(value = uiState.price, onValueChange = { viewModel.updatePrice(it) }, label = "Price ₹ *",
+            SddTextField(value = uiState.price, onValueChange = { viewModel.updatePrice(it) }, label = "Price *",
                 modifier = Modifier.weight(1f),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
-            SddTextField(value = uiState.discountPrice, onValueChange = { viewModel.updateDiscountPrice(it) }, label = "MRP ₹ (Optional)",
+            SddTextField(value = uiState.discountPrice, onValueChange = { viewModel.updateDiscountPrice(it) }, label = "MRP (Optional)",
                 modifier = Modifier.weight(1f),
                 keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal))
         }
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(8.dp))
+        var showCurrencyMenu by remember { mutableStateOf(false) }
+        val selectedCurrency = com.sdd.marketplace.core.util.CurrencyUtils.getInfo(uiState.currency)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Outlined.AttachMoney, "Currency", tint = SddPink, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Text("Currency:", style = MaterialTheme.typography.bodyMedium)
+            Spacer(Modifier.width(8.dp))
+            Box {
+                FilterChip(
+                    selected = true,
+                    onClick  = { showCurrencyMenu = true },
+                    label    = { Text("${selectedCurrency.flag} ${selectedCurrency.code} (${selectedCurrency.symbol})") },
+                    trailingIcon = { Icon(Icons.Default.ExpandMore, "Change", Modifier.size(16.dp)) },
+                    colors   = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = SddPink.copy(alpha = 0.1f),
+                        selectedLabelColor     = SddPink
+                    )
+                )
+                DropdownMenu(expanded = showCurrencyMenu, onDismissRequest = { showCurrencyMenu = false }) {
+                    com.sdd.marketplace.core.util.CurrencyUtils.supported.forEach { info ->
+                        DropdownMenuItem(
+                            text    = { Text("${info.flag} ${info.code} — ${info.name}", style = MaterialTheme.typography.bodySmall) },
+                            onClick = { viewModel.updateCurrency(info.code); showCurrencyMenu = false }
+                        )
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(8.dp))
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { viewModel.toggleNegotiable() }) {
             Checkbox(checked = uiState.isNegotiable, onCheckedChange = { viewModel.toggleNegotiable() }, colors = CheckboxDefaults.colors(checkedColor = SddPink))
             Text("Price is negotiable", style = MaterialTheme.typography.bodyMedium)
@@ -794,7 +825,7 @@ fun ProductPreviewSheet(
 }
 
 @Composable
-fun PostSuccessScreen(onNavigateHome: () -> Unit) {
+fun PostSuccessScreen(onNavigateHome: () -> Unit, onBoostListing: () -> Unit = {}) {
     Column(
         Modifier.fillMaxSize().background(androidx.compose.material3.MaterialTheme.colorScheme.background).padding(32.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -830,7 +861,34 @@ fun PostSuccessScreen(onNavigateHome: () -> Unit) {
                 }
             }
         }
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
+        Card(
+            colors   = CardDefaults.cardColors(containerColor = SddPink.copy(alpha = 0.06f)),
+            shape    = RoundedCornerShape(16.dp),
+            border   = BorderStroke(1.dp, SddPink.copy(alpha = 0.25f)),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Text("⚡ Reach more buyers, faster!", fontWeight = FontWeight.Bold, color = SddPink)
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Boost your listing from just \$1.99 and get guaranteed premium placement across the app.",
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(12.dp))
+                Button(
+                    onClick  = onBoostListing,
+                    modifier = Modifier.fillMaxWidth(),
+                    colors   = ButtonDefaults.buttonColors(containerColor = SddPink),
+                    shape    = RoundedCornerShape(10.dp)
+                ) {
+                    Text("Boost This Listing 🚀", fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        Spacer(Modifier.height(12.dp))
         SddButton("Go to Home", onClick = onNavigateHome)
     }
 }

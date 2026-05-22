@@ -2,6 +2,8 @@ package com.sdd.marketplace.core.di
 
 import com.sdd.marketplace.data.repository.*
 import com.sdd.marketplace.domain.repository.*
+import com.sdd.marketplace.data.repository.BoostRepositoryImpl
+import com.sdd.marketplace.domain.repository.BoostRepository
 import dagger.Binds
 import dagger.Module
 import dagger.hilt.InstallIn
@@ -25,4 +27,5 @@ abstract class RepositoryModule {
     @Binds @Singleton abstract fun bindKycRepository(impl: KycRepositoryImpl): KycRepository
     @Binds @Singleton abstract fun bindModerationRepository(impl: ModerationRepositoryImpl): ModerationRepository
     @Binds @Singleton abstract fun bindCouponRepository(impl: CouponRepositoryImpl): CouponRepository
+    @Binds @Singleton abstract fun bindBoostRepository(impl: BoostRepositoryImpl): BoostRepository
 }

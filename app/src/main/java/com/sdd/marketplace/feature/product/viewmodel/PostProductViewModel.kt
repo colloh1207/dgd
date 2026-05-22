@@ -44,6 +44,7 @@ data class PostProductUiState(
     val condition: String = "",
     val price: String = "",
     val discountPrice: String = "",
+    val currency: String = "USD",
     val stockQuantity: Int = 1,
     val tags: List<String> = emptyList(),
     val selectedImages: List<Uri> = emptyList(),
@@ -73,7 +74,7 @@ data class PostProductUiState(
 )
 
 sealed class PostProductEvent {
-    object PostSuccess : PostProductEvent()
+    data class PostSuccess(val productId: String = "") : PostProductEvent()
     data class ShowError(val message: String) : PostProductEvent()
     object CountryMismatchRejected : PostProductEvent()
 }
@@ -104,6 +105,7 @@ class PostProductViewModel @Inject constructor(
     fun toggleNegotiable() = _uiState.update { it.copy(isNegotiable = !it.isNegotiable) }
     fun toggleNew() = _uiState.update { it.copy(isNew = !it.isNew) }
     fun toggleBoosted() = _uiState.update { it.copy(isBoosted = !it.isBoosted) }
+    fun updateCurrency(code: String) = _uiState.update { it.copy(currency = code) }
 
     fun addImage(uri: Uri) {
         val current = _uiState.value.selectedImages.toMutableList()
@@ -281,7 +283,7 @@ class PostProductViewModel @Inject constructor(
             id = "", title = state.title.trim(), description = state.description.trim(),
             price = state.price.toDoubleOrNull() ?: 0.0,
             discountPrice = state.discountPrice.toDoubleOrNull()?.takeIf { it > 0 },
-            currency = "INR", category = state.category, brand = state.brand.ifBlank { null },
+            currency = state.currency, category = state.category, brand = state.brand.ifBlank { null },
             condition = state.condition, stockQuantity = state.stockQuantity,
             images = emptyList(), tags = state.tags, attributes = emptyMap(),
             sellerId = userId, seller = null, location = state.location.ifBlank { null },
@@ -294,9 +296,9 @@ class PostProductViewModel @Inject constructor(
         )
 
         productRepository.createProduct(product, imagePaths)
-            .onSuccess {
+            .onSuccess { createdProduct ->
                 _uiState.update { s -> s.copy(isSuccess = true, uploadProgress = 1f) }
-                _events.emit(PostProductEvent.PostSuccess)
+                _events.emit(PostProductEvent.PostSuccess(productId = createdProduct.id))
             }
             .onFailure {
                 _uiState.update { s -> s.copy(error = it.message ?: "Failed to post product") }

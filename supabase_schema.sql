@@ -827,3 +827,92 @@ ALTER publication supabase_realtime ADD TABLE public.notifications;
 ALTER publication supabase_realtime ADD TABLE public.products;
 ALTER publication supabase_realtime ADD TABLE public.orders;
 ALTER publication supabase_realtime ADD TABLE public.order_tracking;
+
+-- =====================================================================
+-- BOOST SALES SYSTEM
+-- =====================================================================
+
+-- Boost tiers (static reference, seeded below)
+CREATE TABLE IF NOT EXISTS public.boost_tiers (
+    id            text PRIMARY KEY,
+    name          text NOT NULL,
+    impressions   int  NOT NULL,
+    duration_days int  NOT NULL,
+    price_usd     decimal(10,2) NOT NULL,
+    features      jsonb  DEFAULT '[]',
+    is_popular    boolean DEFAULT false,
+    badge_label   text    DEFAULT '',
+    sort_order    int     NOT NULL,
+    created_at    timestamptz DEFAULT now()
+);
+
+INSERT INTO public.boost_tiers
+    (id, name, impressions, duration_days, price_usd, features, is_popular, badge_label, sort_order) VALUES
+  ('starter',  'Starter',  500,    3,  1.99,  '["500 guaranteed impressions","3 days active","Category placement","Basic view analytics"]',                                                                                        false, '',             1),
+  ('basic',    'Basic',    2500,   7,  4.99,  '["2,500 guaranteed impressions","7 days active","Priority category placement","Click & view tracking","2× search ranking boost"]',                                                   false, '',             2),
+  ('standard', 'Standard', 7500,  14,  9.99,  '["7,500 guaranteed impressions","14 days active","Homepage featured row","Full analytics dashboard","3× search ranking boost","Boosted badge on listing"]',                           true,  'Most Popular', 3),
+  ('premium',  'Premium',  20000, 30, 24.99,  '["20,000 guaranteed impressions","30 days active","Top-of-feed placement","Real-time analytics","5× search ranking boost","Boost + Verified badges","Push to followers"]',            false, 'Best Value',   4),
+  ('business', 'Business', 75000, 60, 49.99,  '["75,000 guaranteed impressions","60 days active","Sticky homepage banner","Priority support","8× search ranking boost","All premium badges","Push blast to nearby users"]',           false, '',             5),
+  ('elite',    'Elite',   250000, 90, 99.99,  '["250,000 guaranteed impressions","90 days active","App splash placement","Dedicated account manager","10× search ranking boost","All badges + Gold frame","SMS + push blast"]',       false, 'Elite',        6)
+ON CONFLICT (id) DO NOTHING;
+
+-- Active boosts
+CREATE TABLE IF NOT EXISTS public.boosts (
+    id                    uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    user_id               uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+    product_ids           uuid[] NOT NULL DEFAULT '{}',
+    tier_id               text  NOT NULL REFERENCES public.boost_tiers(id),
+    tier_name             text  NOT NULL DEFAULT '',
+    status                text  NOT NULL DEFAULT 'pending'
+                          CHECK (status IN ('pending','active','expired','cancelled')),
+    payment_status        text  NOT NULL DEFAULT 'pending'
+                          CHECK (payment_status IN ('pending','paid','failed','refunded')),
+    payment_reference     text,
+    paystack_auth_url     text,
+    currency              text  NOT NULL DEFAULT 'USD',
+    amount_paid           decimal(12,2) DEFAULT 0,
+    views_count           int DEFAULT 0,
+    impressions_guaranteed int DEFAULT 0,
+    started_at            timestamptz,
+    expires_at            timestamptz,
+    created_at            timestamptz DEFAULT now(),
+    updated_at            timestamptz DEFAULT now()
+);
+
+-- Add boost columns to products
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS is_boosted    boolean     DEFAULT false;
+ALTER TABLE public.products ADD COLUMN IF NOT EXISTS boosted_until timestamptz;
+
+-- Indexes
+CREATE INDEX IF NOT EXISTS idx_boosts_user_id     ON public.boosts(user_id);
+CREATE INDEX IF NOT EXISTS idx_boosts_status       ON public.boosts(status);
+CREATE INDEX IF NOT EXISTS idx_boosts_payment_ref  ON public.boosts(payment_reference);
+CREATE INDEX IF NOT EXISTS idx_products_boosted    ON public.products(is_boosted);
+
+-- RLS
+ALTER TABLE public.boosts ENABLE ROW LEVEL SECURITY;
+CREATE POLICY "Users view own boosts"        ON public.boosts FOR SELECT USING (auth.uid() = user_id);
+CREATE POLICY "Users insert own boosts"      ON public.boosts FOR INSERT WITH CHECK (auth.uid() = user_id);
+CREATE POLICY "Users update own boosts"      ON public.boosts FOR UPDATE USING (auth.uid() = user_id);
+CREATE POLICY "Service role full boosts"     ON public.boosts USING (auth.role() = 'service_role');
+
+-- Auto-expire trigger (catches stale boosts on any update)
+CREATE OR REPLACE FUNCTION expire_boost_if_due()
+RETURNS TRIGGER LANGUAGE plpgsql AS $$
+BEGIN
+    IF NEW.expires_at IS NOT NULL AND NEW.expires_at < NOW() AND NEW.status = 'active' THEN
+        NEW.status := 'expired';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+CREATE TRIGGER trg_expire_boosts
+BEFORE UPDATE ON public.boosts
+FOR EACH ROW EXECUTE FUNCTION expire_boost_if_due();
+
+CREATE TRIGGER trg_boosts_updated_at
+BEFORE UPDATE ON public.boosts
+FOR EACH ROW EXECUTE FUNCTION update_updated_at();
+
+ALTER publication supabase_realtime ADD TABLE public.boosts;

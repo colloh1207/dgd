@@ -4,6 +4,7 @@ import androidx.compose.animation.*
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
+import com.sdd.marketplace.feature.boost.ui.BoostScreen
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.ui.Alignment
@@ -52,6 +53,9 @@ sealed class Screen(val route: String) {
     object OrderDetail : Screen("order/{orderId}") { fun createRoute(id: String) = "order/$id" }
     object Payment : Screen("payment/{orderId}") { fun createRoute(id: String) = "payment/$id" }
     object Wallet : Screen("wallet")
+    object Boost : Screen("boost/{productId}") {
+        fun createRoute(id: String = "") = "boost/$id"
+    }
     object Achievements : Screen("achievements")
     object InviteEarn : Screen("invite_earn")
     object SellerShop : Screen("seller_shop/{userId}") { fun createRoute(id: String) = "seller_shop/$id" }
@@ -168,7 +172,31 @@ fun SddNavGraph() {
             } else {
                 PostProductScreen(
                     onNavigateBack = { navController.popBackStack() },
-                    onPostSuccess = { navController.navigate(Screen.Home.route) { popUpTo(Screen.PostProduct.route) { inclusive = true } } }
+                    onPostSuccess = { navController.navigate(Screen.Home.route) { popUpTo(Screen.PostProduct.route) { inclusive = true } } },
+                    onBoostListing = { productId ->
+                        navController.navigate(Screen.Boost.createRoute(productId)) {
+                            popUpTo(Screen.PostProduct.route) { inclusive = true }
+                        }
+                    }
+                )
+            }
+        }
+
+        composable(
+            Screen.Boost.route,
+            arguments = listOf(navArgument("productId") { type = NavType.StringType; defaultValue = "" })
+        ) { backStackEntry ->
+            if (!authState.isAuthenticated) {
+                LoginRequiredScreen { navController.navigate(Screen.Login.route) }
+            } else {
+                BoostScreen(
+                    preSelectedProductId = backStackEntry.arguments?.getString("productId")?.takeIf { it.isNotBlank() },
+                    onNavigateBack       = { navController.popBackStack() },
+                    onNavigateHome       = {
+                        navController.navigate(Screen.Home.route) {
+                            popUpTo(0) { inclusive = true }
+                        }
+                    }
                 )
             }
         }
