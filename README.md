@@ -1,3 +1,3 @@
-# SDD Marketplace
+# Sdd Marketplace
 
-Kotlin/Compose Android marketplace app.
+Production-ready Android marketplace app (Kotlin / Jetpack Compose / Supabase).
