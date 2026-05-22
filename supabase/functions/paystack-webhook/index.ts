@@ -16,7 +16,9 @@ serve(async (req) => {
   const signature = req.headers.get("x-paystack-signature") ?? ""
   const rawBody   = await req.text()
 
-  if (PAYSTACK_SECRET && signature) {
+  if (PAYSTACK_SECRET) {
+    // Signature MUST be present and valid whenever a secret is configured
+    if (!signature) return json({ error: "Missing x-paystack-signature header" }, 401)
     const hash = createHmac("sha512", PAYSTACK_SECRET).update(rawBody).digest("hex")
     if (hash !== signature) return json({ error: "Invalid signature" }, 401)
   }
